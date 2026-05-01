@@ -127,6 +127,7 @@ class HiRadixCache(RadixCache):
             pp_rank=self.pp_rank,
             pp_size=self.pp_size,
             enable_storage_metrics=self.enable_storage_metrics,
+            sync_kernel_write_with_attn=server_args.hicache_sync_kernel_write_with_attn,
         )
         self._apply_storage_runtime_config(
             storage_backend=server_args.hicache_storage_backend,

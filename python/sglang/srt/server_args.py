@@ -564,6 +564,7 @@ class ServerArgs:
     hicache_storage_backend: Optional[str] = None
     hicache_storage_prefetch_policy: str = "best_effort"
     hicache_storage_backend_extra_config: Optional[str] = None
+    hicache_sync_kernel_write_with_attn: bool = False
 
     # Hierarchical sparse attention
     enable_hisparse: bool = False
@@ -2927,6 +2928,8 @@ class ServerArgs:
         )
 
     def _resolve_io_decode_attention_compatibility(self) -> bool:
+        self.hicache_sync_kernel_write_with_attn = False
+
         if self.hicache_io_backend != "kernel":
             return False
 
@@ -2938,12 +2941,13 @@ class ServerArgs:
             return False
 
         if self.decode_attention_backend is not None:
-            self.hicache_io_backend = "direct"
+            self.hicache_sync_kernel_write_with_attn = True
             logger.warning(
-                "FlashAttention3 decode backend is not compatible with hierarchical cache. "
-                "Setting hicache_io_backend to vanilla I/O, which may lead to suboptimal performance with small page sizes."
+                "FlashAttention3 decode backend requires synchronized HiCache kernel write-back. "
+                "Keeping hicache_io_backend=kernel and synchronizing kernel write-back with the attention stream, "
+                "which may reduce compute-transfer overlap."
             )
-            return True
+            return False
 
         # If decode backend is implicit, pick a safe backend without changing io backend.
         if not self.use_mla_backend():
@@ -5168,6 +5172,9 @@ class ServerArgs:
             "Built-in backends: file, mooncake, hf3fs, nixl, aibrix. "
             "For dynamic backend, use --hicache-storage-backend-extra-config to specify: "
             "backend_name (custom name), module_path (Python module path), class_name (backend class name).",
+        )
+        parser.set_defaults(
+            hicache_sync_kernel_write_with_attn=ServerArgs.hicache_sync_kernel_write_with_attn
         )
         parser.add_argument(
             "--hicache-storage-prefetch-policy",

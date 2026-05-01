@@ -163,6 +163,7 @@ class HybridCacheController(BaseHiCacheController):
         pp_rank: int = 0,
         pp_size: int = 1,
         transfer_layer_num: Optional[int] = None,
+        sync_kernel_write_with_attn: bool = False,
     ):
         startup_storage_backend = storage_backend
         super().__init__(
@@ -179,6 +180,7 @@ class HybridCacheController(BaseHiCacheController):
             storage_backend_extra_config=storage_backend_extra_config,
             pp_rank=pp_rank,
             pp_size=pp_size,
+            sync_kernel_write_with_attn=sync_kernel_write_with_attn,
         )
         # Override layer_num: hybrid models transfer all layers (For example, Linear Model (KV + Mamba)),
         # not just the full attention layers reported by full_kv_pool.
@@ -272,6 +274,7 @@ class HybridCacheController(BaseHiCacheController):
             if device_indices.is_cuda:
                 device_indices.record_stream(self.write_stream)
         self.ack_write_queue.append(HiCacheAck(start_event, finish_event, op.node_ids))
+        self._maybe_sync_kernel_write_with_attn(finish_event)
 
     def load(
         self,

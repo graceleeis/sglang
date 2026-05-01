@@ -215,6 +215,7 @@ class HiMambaRadixCache(MambaRadixCache):
             pp_rank=params.pp_rank,
             pp_size=params.pp_size,
             transfer_layer_num=self.transfer_layer_num,
+            sync_kernel_write_with_attn=server_args.hicache_sync_kernel_write_with_attn,
         )
         params.req_to_token_pool.register_layer_transfer_counter(
             self.cache_controller.layer_done_counter

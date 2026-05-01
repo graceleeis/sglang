@@ -346,9 +346,13 @@ class TestHiCacheArgs(unittest.TestCase):
         expected_io_backend: str,
         expected_mem_layout: str,
         expected_decode_backend: str | None = None,
+        expected_sync_kernel_write: bool = False,
     ):
         self.assertEqual(args.hicache_io_backend, expected_io_backend)
         self.assertEqual(args.hicache_mem_layout, expected_mem_layout)
+        self.assertEqual(
+            args.hicache_sync_kernel_write_with_attn, expected_sync_kernel_write
+        )
         if expected_decode_backend is not None:
             self.assertEqual(args.decode_attention_backend, expected_decode_backend)
 
@@ -394,8 +398,9 @@ class TestHiCacheArgs(unittest.TestCase):
                     "attention_backend": "triton",
                     "decode_attention_backend": "fa3",
                 },
-                "expected_io_backend": "direct",
-                "expected_mem_layout": "page_first_direct",
+                "expected_io_backend": "kernel",
+                "expected_mem_layout": "page_first",
+                "expected_sync_kernel_write": True,
             },
         ]
 
@@ -407,6 +412,9 @@ class TestHiCacheArgs(unittest.TestCase):
                     args,
                     expected_io_backend=case["expected_io_backend"],
                     expected_mem_layout=case["expected_mem_layout"],
+                    expected_sync_kernel_write=case.get(
+                        "expected_sync_kernel_write", False
+                    ),
                 )
 
     @patch.object(ServerArgs, "use_mla_backend", return_value=False)
@@ -424,6 +432,7 @@ class TestHiCacheArgs(unittest.TestCase):
         args._handle_hicache()
 
         self.assertEqual(args.decode_attention_backend, "triton")
+        self.assertFalse(args.hicache_sync_kernel_write_with_attn)
 
 
 if __name__ == "__main__":
