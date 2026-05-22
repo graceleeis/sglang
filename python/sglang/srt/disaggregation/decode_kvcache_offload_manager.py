@@ -77,6 +77,7 @@ class DecodeKVCacheOffloadManager:
             storage_backend=server_args.hicache_storage_backend,
             model_name=server_args.served_model_name,
             storage_backend_extra_config=server_args.hicache_storage_backend_extra_config,
+            sync_kernel_write_with_attn=server_args.hicache_sync_kernel_write_with_attn,
         )
 
         self.ongoing_offload = {}

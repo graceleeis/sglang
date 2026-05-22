@@ -2,6 +2,8 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from sglang.srt.server_args import PortArgs, ServerArgs, prepare_server_args
 from sglang.test.ci.ci_register import register_amd_ci, register_cuda_ci
 from sglang.test.test_utils import CustomTestCase
@@ -264,6 +266,46 @@ class TestPortArgs(unittest.TestCase):
             PortArgs.init_new(server_args)
 
         self.assertIn("expected ':' after ']'", str(context.exception))
+
+
+def _make_hicache_args():
+    args = ServerArgs(model_path="dummy")
+    args.enable_hierarchical_cache = True
+    args.hicache_io_backend = "kernel"
+    args.hicache_mem_layout = "layer_first"
+    return args
+
+
+@pytest.mark.parametrize(
+    (
+        "attention_backend",
+        "decode_attention_backend",
+        "expected_decode_attention_backend",
+        "expected_sync_kernel_write",
+    ),
+    [
+        (None, "fa3", "fa3", True),
+        ("fa3", None, "triton", False),
+    ],
+)
+def test_hicache_fa3_decode_keeps_kernel_io_with_required_sync(
+    monkeypatch,
+    attention_backend,
+    decode_attention_backend,
+    expected_decode_attention_backend,
+    expected_sync_kernel_write,
+):
+    monkeypatch.setattr("sglang.srt.server_args.is_flashinfer_available", lambda: False)
+    monkeypatch.setattr(ServerArgs, "use_mla_backend", lambda _self: False)
+    args = _make_hicache_args()
+    args.attention_backend = attention_backend
+    args.decode_attention_backend = decode_attention_backend
+
+    args._handle_hicache()
+
+    assert args.hicache_io_backend == "kernel"
+    assert args.decode_attention_backend == expected_decode_attention_backend
+    assert args.hicache_sync_kernel_write_with_attn == expected_sync_kernel_write
 
 
 if __name__ == "__main__":

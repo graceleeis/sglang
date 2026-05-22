@@ -261,6 +261,7 @@ class HiCacheController:
         storage_backend_extra_config: Optional[dict] = None,
         pp_rank: int = 0,
         pp_size: int = 1,
+        sync_kernel_write_with_attn: bool = False,
     ):
         self.tp_group = tp_group
         self.mem_pool_device_allocator = token_to_kv_pool_allocator
@@ -274,6 +275,8 @@ class HiCacheController:
         self.storage_backend_type = None
         self.pp_rank = pp_rank
         self.pp_size = pp_size
+
+        self.sync_kernel_write_with_attn = sync_kernel_write_with_attn
 
         # Default storage page IO functions (may be overridden by attach).
         self.page_get_func = self._generic_page_get
@@ -671,6 +674,11 @@ class HiCacheController:
                 device_indices.record_stream(self.write_stream)
 
         self.ack_write_queue.append(HiCacheAck(start_event, finish_event, op.node_ids))
+        self._maybe_sync_kernel_write_with_attn(finish_event)
+
+    def _maybe_sync_kernel_write_with_attn(self, finish_event: device_module.Event):
+        if self.io_backend == "kernel" and self.sync_kernel_write_with_attn:
+            device_module.current_stream().wait_event(finish_event)
 
     def load(
         self,
